@@ -24,7 +24,7 @@ jobs:
       - name: Unpack demos zip
         run: |
           python3 - <<'PY'
-          import zipfile, os, shutil, pathlib
+          import zipfile, shutil, pathlib, re
           z=zipfile.ZipFile('starogard-demos.zip')
           print('\n'.join(z.namelist()))
           z.extractall('extracted')
@@ -35,6 +35,14 @@ jobs:
               src=entries[0]
           shutil.copytree(src, '_site', dirs_exist_ok=True)
           site=pathlib.Path('_site')
+          for p in site.rglob('*.html'):
+              t=p.read_text(errors='ignore')
+              t2=re.sub(r'((?:href|src|action)=["\'])/(?!/|starogard-demos/)', r'\1/starogard-demos/', t)
+              if t2!=t:
+                  p.write_text(t2)
+              low=t.lower()
+              if 'lamp' in low or 'awesome' in low:
+                  print('LAMP/AWESOME MATCH:', p.relative_to(site))
           if not (site/'index.html').exists():
               htmls=sorted(str(p.relative_to(site)) for p in site.rglob('*.html'))
               links=''.join(f'<li><a href="{h}">{h}</a></li>' for h in htmls)
