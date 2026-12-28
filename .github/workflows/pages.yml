@@ -1,0 +1,49 @@
+name: Deploy to GitHub Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - name: Unpack demos zip
+        run: |
+          python3 - <<'PY'
+          import zipfile, os, shutil, pathlib
+          z=zipfile.ZipFile('starogard-demos.zip')
+          print('\n'.join(z.namelist()))
+          z.extractall('extracted')
+          root=pathlib.Path('extracted')
+          entries=[p for p in root.iterdir() if p.name not in ('__MACOSX',)]
+          src=root
+          if len(entries)==1 and entries[0].is_dir() and (entries[0]/'index.html').exists():
+              src=entries[0]
+          shutil.copytree(src, '_site', dirs_exist_ok=True)
+          site=pathlib.Path('_site')
+          if not (site/'index.html').exists():
+              htmls=sorted(str(p.relative_to(site)) for p in site.rglob('*.html'))
+              links=''.join(f'<li><a href="{h}">{h}</a></li>' for h in htmls)
+              (site/'index.html').write_text(f'<!doctype html><meta charset=utf-8><title>Starogard demos</title><h1>Starogard demos</h1><ul>{links}</ul>')
+          print('SITE FILES:')
+          print('\n'.join(sorted(str(p.relative_to(site)) for p in site.rglob('*') if p.is_file())))
+          PY
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4
